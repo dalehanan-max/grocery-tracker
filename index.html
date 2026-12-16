@@ -114,8 +114,8 @@ const st={view:'compare',q:'',cat:'All',on:{},sort:'spread',multi:true,dsort:'pr
 let D;
 try{const s=JSON.parse(localStorage.getItem('adtracker')||'{}');Object.assign(st,{on:s.on||{},multi:s.multi??true})}catch(e){}
 const save=()=>{try{localStorage.setItem('adtracker',JSON.stringify({on:st.on,multi:st.multi}))}catch(e){}};
-// Meat & Seafood: tenderloin and salmon first, then the other beef cuts, then everything else
-const PIN=['Beef tenderloin / filet','Salmon','Standing rib roast / prime rib','Top sirloin / sirloin steak','Short ribs','Brisket','Shoulder / chuck / rump roast','Ground beef / ground round'];
+// All and Meat & Seafood: tenderloin and salmon first, then the other beef cuts, then everything else
+const PIN=['Beef tenderloin / filet','Salmon','Standing rib roast / prime rib','Top sirloin / sirloin steak','Short ribs','Brisket','Shoulder / chuck / rump roast','Ground beef / ground round','Smoked salmon','Fish fillets (drum, catfish, grouper, cod, tuna)'];
 const money=v=>v==null?'':(v<1?Math.round(v*100)+'¢':'$'+v.toFixed(2));
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;for(const k in D.stores)if(st.on[k]===undefined)st.on[k]=true;init()}).catch(()=>{$('meta').textContent='Could not load the price data. Reload the page to try again.'});
@@ -168,7 +168,7 @@ function renderCompare(){
  });
  if(st.multi)list=list.filter(x=>x.stores.size>1);
  list.sort(st.sort==='az'?(a,b)=>a.g.localeCompare(b.g):st.sort==='stores'?(a,b)=>b.stores.size-a.stores.size||b.spread-a.spread:(a,b)=>b.spread-a.spread||b.stores.size-a.stores.size);
- if(st.cat==='Meat & Seafood'){const rank=g=>{const i=PIN.findIndex(p=>p===g);return i<0?999:i};list.sort((a,b)=>rank(a.g)-rank(b.g))}
+ if(st.cat==='Meat & Seafood'||st.cat==='All'){const rank=g=>{const i=PIN.findIndex(p=>p===g);return i<0?999:i};list.sort((a,b)=>rank(a.g)-rank(b.g))}
  $('meta').textContent=`${list.length} item types compared${st.multi?' (on sale at 2+ stores)':''}. Lowest price per pound and per item is marked "Best". Sizes vary, so check the size line.`;
  if(!list.length){$('view').innerHTML='<div class="empty">No matching items. Try another search, category or store.</div>';return}
  $('view').innerHTML='<div class="grid">'+list.map(card).join('')+'</div>';
