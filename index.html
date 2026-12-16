@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Metairie weekly ad tracker</title>
+<meta name="claude:search" content="A grocery weekly ad tracker that gathers sale prices from eight New Orleans–area supermarkets into one place. Compare the same kind of item across stores with the lowest price marked, or browse every deal with filters for store, category and keyword. Styled like a bold red-and-yellow supermarket circular with price tags.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--red:#d62718;--yel:#ffd400;--bg:light-dark(#fff,#14110f);--card:light-dark(#fff,#1e1a17);--ink:light-dark(#141414,#f4f0ea);--mute:light-dark(#5b5650,#b3aca3);--line:light-dark(#e6e1da,#352f2a);--tint:light-dark(#fff6cc,#2b2512);--best:light-dark(#0b7a3b,#4cd38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--red);color:#fff}
+header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;padding-top:28px;padding-bottom:22px}
+header h1{font-size:clamp(34px,6vw,56px);letter-spacing:.5px}
+header p{margin:6px 0 0;max-width:62ch;font-weight:500}
+.tag{background:var(--yel);color:#141414;padding:10px 14px 8px;transform:rotate(-3deg);text-align:center;border-radius:4px;box-shadow:0 3px 0 #0003}
+.tag .big{font-size:34px}.tag small{display:block;font-weight:700;font-size:13px}
+@media(max-width:600px){header .wrap{grid-template-columns:1fr}.tag{justify-self:start}}
+.stores{background:#141414;color:#fff}
+.stores .wrap{display:flex;gap:8px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}
+.st{display:flex;align-items:center;gap:8px;border:2px solid #fff3;border-radius:999px;padding:6px 12px 6px 8px;background:none;cursor:pointer;min-height:44px;color:#fff}
+.st[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.st i{width:14px;height:14px;border-radius:50%;flex:none}
+.st span{font-weight:700;font-size:14px}.st em{font-style:normal;font-size:13px;opacity:.75}
+.note{background:var(--yel);color:#141414;font-weight:600;font-size:15px}
+.note .wrap{padding-top:9px;padding-bottom:9px}
+</style>
+<header><div class="wrap">
+ <div><h1>Metairie weekly ad tracker</h1>
+ <p>Sale prices from eight local grocers in one place. Compare the same item across stores, or dig through every deal.</p></div>
+ <div class="tag"><div class="big" id="nItems">…</div><small>deals this week</small></div>
+</div></header>
+<nav class="stores" aria-label="Stores"><div class="wrap" id="stores"></div></nav>
+<div class="note"><div class="wrap" id="note"></div></div>
+
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:2px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:12px;padding-bottom:12px}
+.tabs{display:flex;border:2px solid var(--ink);border-radius:8px;overflow:hidden}
+.tabs button{border:0;background:none;padding:0 16px;min-height:44px;font-weight:700;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#q{flex:1 1 220px;min-height:44px;font-size:16px;padding:0 14px;border:2px solid var(--line);border-radius:8px;background:var(--card)}
+select{min-height:44px;padding:0 10px;border:2px solid var(--line);border-radius:8px;background:var(--card);font-size:16px}
+.chk{display:flex;align-items:center;gap:6px;font-weight:600;font-size:15px;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.cats{display:flex;gap:6px;padding-bottom:12px}
+.cats button{flex:none;border:2px solid var(--line);background:var(--card);border-radius:999px;padding:0 14px;min-height:40px;font-weight:600;cursor:pointer;font-size:15px}
+.cats button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<div class="bar"><div class="wrap">
+ <div class="tabs" role="tablist"><button role="tab" id="t-compare" aria-selected="true">Compare stores</button><button role="tab" id="t-deals" aria-selected="false">All deals</button></div>
+ <input id="q" type="search" placeholder="Search: shrimp, butter, bacon…" aria-label="Search items">
+ <select id="sort" aria-label="Sort"><option value="spread">Biggest price gap</option><option value="stores">Most stores</option><option value="az">A–Z</option></select>
+ <label class="chk" id="multiWrap"><input type="checkbox" id="multi" checked> 2+ stores only</label>
+</div><div class="wrap"><div class="cats scroll" id="cats"></div></div></div>
+
+<style>
+main{padding:22px 0 50px}
+.meta{color:var(--mute);font-size:15px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:16px}
+.g{background:var(--card);border:2px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.g h3{font-size:22px;padding:12px 14px 4px}
+.g .sub{padding:0 14px 8px;color:var(--mute);font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 14px;border-top:1px solid var(--line);position:relative}
+.row .b{position:absolute;left:0;top:0;bottom:0;background:var(--tint);z-index:0}
+.row>*:not(.b){position:relative}
+.row .s{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px}
+.row .s i{width:10px;height:10px;border-radius:50%;flex:none}
+.row .n{grid-column:1;font-size:14px;color:var(--mute);line-height:1.3}
+.row .p{grid-row:1/3;grid-column:2;text-align:right;align-self:center}
+.row .p b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;display:block;line-height:1.1}
+.row .p small{font-size:12px;color:var(--mute)}
+.best .p b{color:var(--best)}
+.pill{font-size:11px;font-weight:700;background:var(--best);color:var(--bg);border-radius:4px;padding:1px 6px}
+.hr{padding:6px 14px;font-size:12px;font-weight:700;color:var(--mute);border-top:1px solid var(--line);background:light-dark(#faf8f5,#191512)}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{text-align:left;padding:10px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:700;position:sticky;top:0}
+th button{background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}
+td.pr{font-family:Anton,Impact,sans-serif;font-size:19px;white-space:nowrap}
+td small{display:block;color:var(--mute);font-size:13px;font-family:Barlow,sans-serif}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.empty{padding:40px;text-align:center;color:var(--mute);border:2px dashed var(--line);border-radius:10px}
+footer{border-top:4px solid var(--red);padding:20px 0 40px;color:var(--mute);font-size:14px}
+footer a{color:inherit}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-family:Barlow,sans-serif;font-size:13px}}
+</style>
+<main><div class="wrap">
+ <p class="meta" id="meta">Loading this week's ads…</p>
+ <div id="view"></div>
+</div></main>
+<footer><div class="wrap" id="foot">Prices transcribed from each store's posted weekly ad. Always check the ad and shelf tag in-store, since limits, sizes and "select varieties" rules apply.</div></footer>
+
+<script>
+{
+const COLORS={dorignacs:'#d62718',zuppardos:'#1f9d55',cansecos:'#7cc242',rouses:'#e8590c',robert:'#14532d',lakeview:'#2b6cb0',wholefoods:'#00674b',freshmarket:'#8a5a2b'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const st={view:'compare',q:'',cat:'All',on:{},sort:'spread',multi:true,dsort:'price'};
+let D;
+try{const s=JSON.parse(localStorage.getItem('adtracker')||'{}');Object.assign(st,{on:s.on||{},multi:s.multi??true})}catch(e){}
+const save=()=>{try{localStorage.setItem('adtracker',JSON.stringify({on:st.on,multi:st.multi}))}catch(e){}};
+// Meat & Seafood: tenderloin and salmon first, then the other beef cuts, then everything else
+const PIN=['Beef tenderloin / filet','Salmon','Standing rib roast / prime rib','Top sirloin / sirloin steak','Short ribs','Brisket','Shoulder / chuck / rump roast','Ground beef / ground round'];
+const money=v=>v==null?'':(v<1?Math.round(v*100)+'¢':'$'+v.toFixed(2));
+
+fetch('data.json').then(r=>r.json()).then(d=>{D=d;for(const k in D.stores)if(st.on[k]===undefined)st.on[k]=true;init()}).catch(()=>{$('meta').textContent='Could not load the price data. Reload the page to try again.'});
+
+function init(){
+ $('nItems').textContent=D.items.length;
+ $('note').textContent=D.notice||'';$('note').parentElement.hidden=!D.notice;
+ $('stores').innerHTML=Object.entries(D.stores).map(([k,s])=>`<button class="st" data-k="${k}" aria-pressed="${st.on[k]}"><i style="background:${COLORS[k]}"></i><span>${esc(s.name)}</span><em>${esc(s.dates)}</em></button>`).join('');
+ $('stores').onclick=e=>{const b=e.target.closest('.st');if(!b)return;const k=b.dataset.k;st.on[k]=!st.on[k];b.setAttribute('aria-pressed',st.on[k]);save();render()};
+ const cats=['All','Meat & Seafood',...[...new Set(D.items.map(i=>i.cat))].filter(c=>c!=='Meat & Seafood').sort()];
+ $('cats').innerHTML=cats.map(c=>`<button data-c="${esc(c)}" aria-pressed="${c===st.cat}">${esc(c)}</button>`).join('');
+ $('cats').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.cat=b.dataset.c;for(const x of $('cats').children)x.setAttribute('aria-pressed',x===b);render()};
+ $('q').oninput=e=>{st.q=e.target.value.trim().toLowerCase();render()};
+ $('sort').onchange=e=>{if(st.view==='compare')st.sort=e.target.value;else st.dsort=e.target.value;render()};
+ $('multi').checked=st.multi;$('multi').onchange=e=>{st.multi=e.target.checked;save();render()};
+ $('t-compare').onclick=()=>go('compare');$('t-deals').onclick=()=>go('deals');
+ $('foot').innerHTML='Prices transcribed from each store\'s posted weekly ad, last updated '+esc(D.asOf||'')+'. Always check the ad and shelf tag in-store, since limits, sizes and "select varieties" rules apply. Whole Foods shows the regular sale price (Prime members pay less; see each note). Robért and Lakeview Grocery are sister stores with the same ad.'+(D.footnote?' '+esc(D.footnote):'')+'<br><br>Sources: '+Object.values(D.stores).map(s=>`<a href="${esc(s.url)}">${esc(s.name)}</a>`).join(' · ');
+ window.addEventListener('hashchange',()=>go(location.hash.slice(1)||'compare',true));
+ go(location.hash.slice(1)||'compare',true);
+}
+function go(v,fromHash){
+ st.view=v==='deals'?'deals':'compare';
+ if(!fromHash)history.replaceState(null,'','#'+st.view);
+ $('t-compare').setAttribute('aria-selected',st.view==='compare');$('t-deals').setAttribute('aria-selected',st.view==='deals');
+ $('multiWrap').style.display=st.view==='compare'?'':'none';
+ $('sort').innerHTML=st.view==='compare'
+  ?'<option value="spread">Biggest price gap</option><option value="stores">Most stores</option><option value="az">A–Z</option>'
+  :'<option value="price">Lowest price</option><option value="store">Store</option><option value="az">A–Z</option>';
+ $('sort').value=st.view==='compare'?st.sort:st.dsort;
+ render();
+}
+function filtered(){
+ const q=st.q;
+ return D.items.filter(i=>st.on[i.store]&&(st.cat==='All'||i.cat===st.cat)&&(!q||(i.name+' '+(i.group||'')+' '+i.size+' '+D.stores[i.store].name).toLowerCase().includes(q)));
+}
+function render(){(st.view==='compare'?renderCompare:renderDeals)()}
+
+function renderCompare(){
+ const items=filtered().filter(i=>i.group);
+ const groups={};for(const i of items)(groups[i.group]=groups[i.group]||[]).push(i);
+ let list=Object.entries(groups).map(([g,arr])=>{
+  // Robért and Lakeview share one ad: fold Lakeview into Robért's row
+  const both=st.on.robert&&st.on.lakeview;
+  arr=arr.filter(i=>!(both&&i.store==='lakeview'));
+  const stores=new Set(arr.map(i=>i.store));if(both&&stores.has('robert'))stores.add('lakeview');
+  const priced=arr.filter(i=>i.price!=null);
+  const units={};for(const i of priced)(units[i.unit]=units[i.unit]||[]).push(i.price);
+  let spread=0;for(const u in units){const v=units[u];if(v.length>1)spread=Math.max(spread,(Math.max(...v)-Math.min(...v))/Math.max(...v))}
+  return {g,arr,stores,spread,units};
+ });
+ if(st.multi)list=list.filter(x=>x.stores.size>1);
+ list.sort(st.sort==='az'?(a,b)=>a.g.localeCompare(b.g):st.sort==='stores'?(a,b)=>b.stores.size-a.stores.size||b.spread-a.spread:(a,b)=>b.spread-a.spread||b.stores.size-a.stores.size);
+ if(st.cat==='Meat & Seafood'){const rank=g=>{const i=PIN.findIndex(p=>p===g);return i<0?999:i};list.sort((a,b)=>rank(a.g)-rank(b.g))}
+ $('meta').textContent=`${list.length} item types compared${st.multi?' (on sale at 2+ stores)':''}. Lowest price per pound and per item is marked "Best". Sizes vary, so check the size line.`;
+ if(!list.length){$('view').innerHTML='<div class="empty">No matching items. Try another search, category or store.</div>';return}
+ $('view').innerHTML='<div class="grid">'+list.map(card).join('')+'</div>';
+}
+function card({g,arr,stores}){
+ const lab=i=>i.store==='robert'&&st.on.lakeview&&st.on.robert?'Robért / Lakeview':D.stores[i.store].name;
+ const sec=(title,rows)=>{
+  if(!rows.length)return'';
+  rows.sort((a,b)=>(a.price??1e9)-(b.price??1e9));
+  const max=Math.max(...rows.map(r=>r.price||0));const min=rows.find(r=>r.price!=null)?.price;
+  const multi=new Set(rows.map(r=>r.store)).size>1;
+  return (title?`<div class="hr">${title}</div>`:'')+rows.map(i=>{
+   const best=multi&&i.price!=null&&i.price===min;
+   const w=i.price!=null&&max?Math.round(i.price/max*100):0;
+   const unitTxt=i.price!=null&&/for|%/.test(i.deal)?`<small>${money(i.price)}${i.unit==='lb'?'/lb':' each'}</small>`:'';
+   return `<div class="row${best?' best':''}"><div class="b" style="width:${w}%"></div><div class="s"><i style="background:${COLORS[i.store]}"></i>${esc(lab(i))}${best?' <span class="pill">Best</span>':''}</div><div class="n">${esc(i.name)}${i.size?' · '+esc(i.size):''}${i.note?' · '+esc(i.note):''}</div><div class="p"><b>${esc(i.deal)}</b>${unitTxt}</div></div>`}).join('');
+ };
+ const lb=arr.filter(i=>i.unit==='lb'),ea=arr.filter(i=>i.unit==='ea'),other=arr.filter(i=>i.price==null);
+ const mixed=lb.length&&ea.length;
+ return `<article class="g"><h3>${esc(g)}</h3><div class="sub">${stores.size} store${stores.size>1?'s':''}</div>${sec(mixed?'Priced per pound':'',lb)}${sec(mixed?'Priced per item / package':'',ea)}${sec(other.length&&(lb.length||ea.length)?'Percent-off and member deals':'',other)}</article>`;
+}
+
+function renderDeals(){
+ let items=filtered();
+ const s=st.dsort;
+ items.sort(s==='az'?(a,b)=>a.name.localeCompare(b.name):s==='store'?(a,b)=>a.store.localeCompare(b.store)||a.name.localeCompare(b.name):(a,b)=>(a.price??1e9)-(b.price??1e9));
+ $('meta').textContent=`${items.length} deals shown. "Each" price splits multi-buy deals like 2 for $5.`;
+ if(!items.length){$('view').innerHTML='<div class="empty">No matching deals. Try another search, category or store.</div>';return}
+ $('view').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Store</th><th>Sale price</th><th>Each / lb</th><th>Category</th></tr></thead><tbody>'+items.map(i=>`<tr><td>${esc(i.name)}${i.size||i.note?`<small>${esc([i.size,i.note].filter(Boolean).join(' · '))}</small>`:''}</td><td><span class="dot" style="background:${COLORS[i.store]}"></span>${esc(D.stores[i.store].name)}</td><td class="pr">${esc(i.deal)}</td><td>${i.price!=null?money(i.price)+(i.unit==='lb'?'/lb':''):'–'}</td><td>${esc(i.cat)}</td></tr>`).join('')+'</tbody></table></div>';
+}
+}
+</script>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</body>
+</html>
