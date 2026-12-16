@@ -85,6 +85,8 @@ main{padding:22px 0 50px}
 .row .p b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:24px;display:block;line-height:1.1}
 .row .p small{font-size:12px;color:var(--mute)}
 .best .p b{color:var(--best)}
+.sl{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent)}
+.sl:hover{text-decoration-color:var(--red);color:var(--red)}
 .pill{font-size:11px;font-weight:700;background:var(--best);color:var(--bg);border-radius:4px;padding:1px 6px}
 .hr{padding:6px 14px;font-size:12px;font-weight:700;color:var(--mute);border-top:1px solid var(--line);background:light-dark(#faf8f5,#191512)}
 table{width:100%;border-collapse:collapse;background:var(--card)}
@@ -116,6 +118,7 @@ try{const s=JSON.parse(localStorage.getItem('adtracker')||'{}');Object.assign(st
 const save=()=>{try{localStorage.setItem('adtracker',JSON.stringify({on:st.on,multi:st.multi}))}catch(e){}};
 // All and Meat & Seafood: tenderloin and salmon first, then the other beef cuts, then everything else
 const PIN=['Beef tenderloin / filet','Salmon','Standing rib roast / prime rib','Top sirloin / sirloin steak','Short ribs','Brisket','Shoulder / chuck / rump roast','Ground beef / ground round','Smoked salmon','Fish fillets (drum, catfish, grouper, cod, tuna)'];
+const slink=(k,label)=>`<a class="sl" href="${esc(D.stores[k].url)}" target="_blank" rel="noopener" title="Open ${esc(D.stores[k].name)}'s weekly ad">${esc(label||D.stores[k].name)}</a>`;
 const money=v=>v==null?'':(v<1?Math.round(v*100)+'¢':'$'+v.toFixed(2));
 
 fetch('data.json').then(r=>r.json()).then(d=>{D=d;for(const k in D.stores)if(st.on[k]===undefined)st.on[k]=true;init()}).catch(()=>{$('meta').textContent='Could not load the price data. Reload the page to try again.'});
@@ -174,7 +177,7 @@ function renderCompare(){
  $('view').innerHTML='<div class="grid">'+list.map(card).join('')+'</div>';
 }
 function card({g,arr,stores}){
- const lab=i=>i.store==='robert'&&st.on.lakeview&&st.on.robert?'Robért / Lakeview':D.stores[i.store].name;
+ const lab=i=>i.store==='robert'&&st.on.lakeview&&st.on.robert?slink('robert','Robért')+' / '+slink('lakeview','Lakeview'):slink(i.store);
  const sec=(title,rows)=>{
   if(!rows.length)return'';
   rows.sort((a,b)=>(a.price??1e9)-(b.price??1e9));
@@ -184,7 +187,7 @@ function card({g,arr,stores}){
    const best=multi&&i.price!=null&&i.price===min;
    const w=i.price!=null&&max?Math.round(i.price/max*100):0;
    const unitTxt=i.price!=null&&/for|%/.test(i.deal)?`<small>${money(i.price)}${i.unit==='lb'?'/lb':' each'}</small>`:'';
-   return `<div class="row${best?' best':''}"><div class="b" style="width:${w}%"></div><div class="s"><i style="background:${COLORS[i.store]}"></i>${esc(lab(i))}${best?' <span class="pill">Best</span>':''}</div><div class="n">${esc(i.name)}${i.size?' · '+esc(i.size):''}${i.note?' · '+esc(i.note):''}</div><div class="p"><b>${esc(i.deal)}</b>${unitTxt}</div></div>`}).join('');
+   return `<div class="row${best?' best':''}"><div class="b" style="width:${w}%"></div><div class="s"><i style="background:${COLORS[i.store]}"></i>${lab(i)}${best?' <span class="pill">Best</span>':''}</div><div class="n">${esc(i.name)}${i.size?' · '+esc(i.size):''}${i.note?' · '+esc(i.note):''}</div><div class="p"><b>${esc(i.deal)}</b>${unitTxt}</div></div>`}).join('');
  };
  const lb=arr.filter(i=>i.unit==='lb'),ea=arr.filter(i=>i.unit==='ea'),other=arr.filter(i=>i.price==null);
  const mixed=lb.length&&ea.length;
@@ -197,7 +200,7 @@ function renderDeals(){
  items.sort(s==='az'?(a,b)=>a.name.localeCompare(b.name):s==='store'?(a,b)=>a.store.localeCompare(b.store)||a.name.localeCompare(b.name):(a,b)=>(a.price??1e9)-(b.price??1e9));
  $('meta').textContent=`${items.length} deals shown. "Each" price splits multi-buy deals like 2 for $5.`;
  if(!items.length){$('view').innerHTML='<div class="empty">No matching deals. Try another search, category or store.</div>';return}
- $('view').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Store</th><th>Sale price</th><th>Each / lb</th><th>Category</th></tr></thead><tbody>'+items.map(i=>`<tr><td>${esc(i.name)}${i.size||i.note?`<small>${esc([i.size,i.note].filter(Boolean).join(' · '))}</small>`:''}</td><td><span class="dot" style="background:${COLORS[i.store]}"></span>${esc(D.stores[i.store].name)}</td><td class="pr">${esc(i.deal)}</td><td>${i.price!=null?money(i.price)+(i.unit==='lb'?'/lb':''):'–'}</td><td>${esc(i.cat)}</td></tr>`).join('')+'</tbody></table></div>';
+ $('view').innerHTML='<div class="scroll"><table class="stack"><thead><tr><th>Item</th><th>Store</th><th>Sale price</th><th>Each / lb</th><th>Category</th></tr></thead><tbody>'+items.map(i=>`<tr><td>${esc(i.name)}${i.size||i.note?`<small>${esc([i.size,i.note].filter(Boolean).join(' · '))}</small>`:''}</td><td><span class="dot" style="background:${COLORS[i.store]}"></span>${slink(i.store)}</td><td class="pr">${esc(i.deal)}</td><td>${i.price!=null?money(i.price)+(i.unit==='lb'?'/lb':''):'–'}</td><td>${esc(i.cat)}</td></tr>`).join('')+'</tbody></table></div>';
 }
 }
 </script>
