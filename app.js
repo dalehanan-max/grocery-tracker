@@ -1,5 +1,6 @@
 {
-const COLORS={dorignacs:'#d62718',zuppardos:'#1f9d55',cansecos:'#7cc242',rouses:'#e8590c',robert:'#14532d',lakeview:'#2b6cb0',wholefoods:'#00674b',freshmarket:'#8a5a2b'};
+const COLORS={dorignacs:'#d62718',zuppardos:'#1f9d55',cansecos:'#7cc242',rouses:'#e8590c',robert:'#14532d',lakeview:'#2b6cb0',wholefoods:'#00674b',freshmarket:'#8a5a2b',breauxmart:'#1d5fbf',costco:'#e31837',sams:'#0067a0',walmart:'#ffc220'};
+const per=(v,q)=>(v<1?(Math.round(v*1000)/10)+'¢':'$'+v.toFixed(2))+(q==='ct'?' each':q==='floz'?'/fl oz':'/oz');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const $=id=>document.getElementById(id);
 const st={view:'compare',q:'',cat:'All',on:{},sort:'spread',multi:true,dsort:'price'};
@@ -62,26 +63,30 @@ function renderCompare(){
  if(st.multi)list=list.filter(x=>x.stores.size>1);
  list.sort(st.sort==='az'?(a,b)=>a.g.localeCompare(b.g):st.sort==='stores'?(a,b)=>b.stores.size-a.stores.size||b.spread-a.spread:(a,b)=>b.spread-a.spread||b.stores.size-a.stores.size);
  if(st.cat==='Meat & Seafood'||st.cat==='All'){const rank=g=>{const i=PIN.findIndex(p=>p===g);return i<0?999:i};list.sort((a,b)=>rank(a.g)-rank(b.g))}
- $('meta').textContent=`${list.length} item types compared${st.multi?' (on sale at 2+ stores)':''}. Lowest price per pound and per item is marked "Best". Sizes vary, so check the size line.`;
+ $('meta').textContent=`${list.length} item types compared${st.multi?' (on sale at 2+ stores)':''}. Lowest price is marked "Best": per pound for meat and produce, and per ounce or per count when package sizes differ.`;
  if(!list.length){$('view').innerHTML='<div class="empty">No matching items. Try another search, category or store.</div>';return}
  $('view').innerHTML='<div class="grid">'+list.map(card).join('')+'</div>';
 }
 function card({g,arr,stores}){
  const lab=i=>i.store==='robert'&&st.on.lakeview&&st.on.robert?slink('robert','Robért')+' / '+slink('lakeview','Lakeview'):slink(i.store);
- const sec=(title,rows)=>{
+ const sec=(title,rows,isEa)=>{
   if(!rows.length)return'';
-  rows.sort((a,b)=>(a.price??1e9)-(b.price??1e9));
-  const max=Math.max(...rows.map(r=>r.price||0));const min=rows.find(r=>r.price!=null)?.price;
-  const multi=new Set(rows.map(r=>r.store)).size>1;
+  // packages of different sizes: rank by price per oz / fl oz / count when 2+ rows share a measure
+  let Q=null;
+  if(isEa){const c={};rows.forEach(r=>{if(r.qunit&&r.qty&&r.price!=null)c[r.qunit]=(c[r.qunit]||0)+1});const top=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];if(top&&top[1]>=2)Q=top[0]}
+  const val=r=>r.price==null?null:Q?(r.qunit===Q&&r.qty?r.price/r.qty:null):r.price;
+  rows.sort((a,b)=>(val(a)??1e9)-(val(b)??1e9)||(a.price??1e9)-(b.price??1e9));
+  const vals=rows.map(val).filter(v=>v!=null);const max=Math.max(0,...vals);const min=vals.length?Math.min(...vals):null;
+  const multi=new Set(rows.filter(r=>val(r)!=null).map(r=>r.store)).size>1;
   return (title?`<div class="hr">${title}</div>`:'')+rows.map(i=>{
-   const best=multi&&i.price!=null&&i.price===min;
-   const w=i.price!=null&&max?Math.round(i.price/max*100):0;
-   const unitTxt=i.price!=null&&/for|%/.test(i.deal)?`<small>${money(i.price)}${i.unit==='lb'?'/lb':' each'}</small>`:'';
+   const v=val(i);const best=multi&&v!=null&&v===min;
+   const w=v!=null&&max?Math.round(v/max*100):0;
+   const unitTxt=Q&&i.qunit===Q&&i.qty?`<small>${per(i.price/i.qty,Q)}</small>`:i.price!=null&&/for|%/.test(i.deal)?`<small>${money(i.price)}${i.unit==='lb'?'/lb':' each'}</small>`:'';
    return `<div class="row${best?' best':''}"><div class="b" style="width:${w}%"></div><div class="s"><i style="background:${COLORS[i.store]}"></i>${lab(i)}${best?' <span class="pill">Best</span>':''}</div><div class="n">${esc(i.name)}${i.size?' · '+esc(i.size):''}${i.note?' · '+esc(i.note):''}</div><div class="p"><b>${esc(i.deal)}</b>${unitTxt}</div></div>`}).join('');
  };
  const lb=arr.filter(i=>i.unit==='lb'),ea=arr.filter(i=>i.unit==='ea'),other=arr.filter(i=>i.price==null);
  const mixed=lb.length&&ea.length;
- return `<article class="g"><h3>${esc(g)}</h3><div class="sub">${stores.size} store${stores.size>1?'s':''}</div>${sec(mixed?'Priced per pound':'',lb)}${sec(mixed?'Priced per item / package':'',ea)}${sec(other.length&&(lb.length||ea.length)?'Percent-off and member deals':'',other)}</article>`;
+ return `<article class="g"><h3>${esc(g)}</h3><div class="sub">${stores.size} store${stores.size>1?'s':''}</div>${sec(mixed?'Priced per pound':'',lb)}${sec(mixed?'Priced per item / package':'',ea,true)}${sec(other.length&&(lb.length||ea.length)?'Percent-off and member deals':'',other)}</article>`;
 }
 
 function renderDeals(){
